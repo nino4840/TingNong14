@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Cookie Run: Web Edition</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; touch-action: none; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body, html { width: 100%; height: 100%; background: #1a0f00; overflow: hidden; }
+        #orientation-warning { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.98); z-index: 9999; justify-content: center; align-items: center; color: white; text-align: center; padding: 20px; }
+        @media screen and (orientation: portrait) { #orientation-warning { display: flex; } }
+        .screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: none; flex-direction: column; justify-content: center; align-items: center; background: linear-gradient(to bottom, #3e2723, #21130d); }
+        .screen.active { display: flex; }
+        .panel { background: rgba(0,0,0,0.85); padding: 30px; border-radius: 20px; border: 3px solid #ff9800; text-align: center; color: white; width: 90%; max-width: 650px; box-shadow: 0 10px 25px rgba(0,0,0,0.7); }
+        h1 { font-size: 38px; color: #ffeb3b; text-shadow: 2px 2px #000; margin-bottom: 20px; }
+        h2 { margin-bottom: 10px; }
+        input { width: 100%; padding: 12px; font-size: 18px; border-radius: 8px; border: none; text-align: center; margin-bottom: 20px; outline: none; }
+        button { background: linear-gradient(#ffb74d, #f57c00); color: white; border: 2px solid white; border-radius: 12px; padding: 12px 24px; font-size: 20px; font-weight: bold; cursor: pointer; margin: 5px; box-shadow: 0 4px 0 #e65100; transition: 0.1s; }
+        button:active { transform: translateY(4px); box-shadow: 0 0 0 #e65100; }
+        .char-list { display: flex; justify-content: center; gap: 10px; margin: 20px 0; flex-wrap: wrap; }
+        .char-btn { width: 105px; height: 110px; border-radius: 15px; border: 3px solid transparent; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; font-weight: bold; padding: 5px; text-shadow: 1px 1px 0 rgba(0,0,0,0.8); background-color: #555; transition: 0.2s; }
+        .char-btn.selected { border-color: white; transform: scale(1.1); box-shadow: 0 0 15px white; z-index: 2; }
+        canvas { display: block; width: 100%; height: 100%; background: #2c1e16; }
+        #game-ui { position: absolute; top: 15px; left: 15px; right: 15px; display: flex; justify-content: space-between; pointer-events: none; }
+        .ui-box { background: rgba(0,0,0,0.6); padding: 10px 15px; border-radius: 10px; color: white; font-weight: bold; text-shadow: 1px 1px 0 #000; text-align: right; border: 2px solid #555; }
+        .hp-container { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+        .hp-bg { width: 220px; height: 24px; background: #222; border: 2px solid white; border-radius: 12px; overflow: hidden; }
+        #hp-bar { width: 100%; height: 100%; background: linear-gradient(90deg, #4caf50, #8bc34a); transition: width 0.1s; }
+        .shield-ui { display: flex; align-items: center; gap: 10px; font-size: 14px; color: white; text-shadow: 1px 1px 0 #000; background: rgba(0,0,0,0.6); padding: 6px 12px; border-radius: 8px; display: inline-flex; border: 1px solid #777; }
+        .shield-stacks { display: flex; gap: 5px; }
+        .shield-dot { width: 16px; height: 16px; border-radius: 50%; background: #444; border: 2px solid #aaa; }
+        .shield-dot.active { background: #00ffff; border-color: white; box-shadow: 0 0 8px #00ffff; }
+        .shield-cd-bg { width: 90px; height: 8px; background: #333; border-radius: 4px; overflow: hidden; }
+        #shield-cd-fill { width: 0%; height: 100%; background: #00ffff; }
+        #mobile-controls { position: absolute; bottom: 20px; left: 0; width: 100%; padding: 0 30px; display: none; justify-content: space-between; pointer-events: none; }
+        .control-left { display: flex; gap: 15px; }
+        .touch-btn { width: 85px; height: 85px; background: rgba(255,255,255,0.25); border: 3px solid white; border-radius: 50%; color: white; display: flex; flex-direction: column; justify-content: center; align-items: center; font-size: 15px; font-weight: bold; pointer-events: auto; text-shadow: 1px 1px 2px #000; box-shadow: 0 5px 15px rgba(0,0,0,0.4); text-align: center; }
+        .touch-btn:active { background: rgba(255,255,255,0.5); transform: scale(0.95); }
+        #btn-skill { display: none; background: rgba(255, 152, 0, 0.6); }
+        .skill-cooldown-text { font-size: 12px; color: #fff; margin-top: 2px; }
+        .teacher-link, .upgrade-link { margin-top: 15px; color: #ffd700; cursor: pointer; text-decoration: underline; font-size: 16px; }
+        #screen-teacher-info { color: white; text-align: left; }
+        .teacher-box { margin-top: 15px; padding: 15px; background: rgba(255,255,255,0.08); border-radius: 12px; border: 1px solid #777; }
+        .teacher-item { margin: 8px 0; font-size: 18px; }
+        .upgrade-modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 1000; justify-content: center; align-items: center; padding: 20px; }
+        .upgrade-modal-backdrop.active { display: flex; }
+        .upgrade-modal { width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; background: rgba(0,0,0,0.95); border: 3px solid #ff9800; border-radius: 18px; padding: 20px; color: white; box-shadow: 0 10px 30px rgba(0,0,0,0.8); }
+        .upgrade-modal h2 { color: #ffeb3b; margin-bottom: 10px; }
+        .upgrade-item { margin: 10px 0; padding: 10px; background: rgba(255,255,255,0.08); border-radius: 12px; border: 1px solid #666; text-align: left; }
+        .upgrade-title { font-size: 18px; font-weight: bold; margin-bottom: 4px; }
+        .upgrade-detail { color: #cfd8dc; font-size: 14px; line-height: 1.4; margin-bottom: 8px; }
+        .price { color: #ffd54f; font-weight: bold; }
+        .small-btn { font-size: 16px; padding: 10px 16px; }
+    </style>
+</head>
+<body>
+    <div id="orientation-warning"><h2>⚠️ กรุณาหมุนจอเป็นแนวนอน (Landscape) เพื่อเริ่มเกม</h2></div>
+
+    <div id="screen-main" class="screen active">
+        <div class="panel">
+            <h1>มินิเกม!</h1>
+            <button onclick="switchScreen('screen-selection')">เริ่มเกม</button>
+            <div class="teacher-link" onclick="switchScreen('screen-teacher-login')">สำหรับครู</div>
+        </div>
+    </div>
+
+    <div id="screen-selection" class="screen">
+        <div class="panel">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 15px; border-bottom: 2px solid #555; padding-bottom: 10px;">
+                <span id="display-name" style="font-size: 24px; color: #eee; font-weight: bold;"></span>
+                <span style="font-size: 24px; color: #ffd700; font-weight: bold;">🪙 <span id="display-coins">0</span></span>
+            </div>
+            <h2 style="margin-bottom: 15px;">เลือกตัวละคร</h2>
+            <div class="char-list">
+                <div class="char-btn selected" style="background: #ffeb3b; color: black;" onclick="selectChar('yellow', this)">เหลือง<br>พุ่งชนร่างยักษ์</div>
+                <div class="char-btn" style="background: #00bcd4; color: black;" onclick="selectChar('cyan', this)">ฟ้า<br>ตายเกิดใหม่</div>
+                <div class="char-btn" style="background: #4caf50; color: white;" onclick="selectChar('green', this)">เขียว<br>แปลงร่างกล่อง</div>
+                <div class="char-btn" style="background: #9c27b0; color: white;" onclick="selectChar('purple', this)">ม่วง<br>วาร์ปดึงฉาก</div>
+            </div>
+            <button onclick="openUpgradeModal()" style="font-size: 22px;">อัปเกรดสกิล</button>
+            <button onclick="switchScreen('screen-register')" style="font-size: 26px; padding: 15px 50px; border-radius: 30px; margin-top: 10px;">ถัดไป</button>
+            <button onclick="switchScreen('screen-main')" style="background: linear-gradient(#90a4ae, #546e7a); box-shadow: 0 4px 0 #37474f;">กลับ</button>
+        </div>
+    </div>
+
+    <div id="upgrade-modal-backdrop" class="upgrade-modal-backdrop" onclick="closeUpgradeModal(event)">
+        <div class="upgrade-modal" onclick="event.stopPropagation()">
+            <h2>อัปเกรดสกิลตัวละคร</h2>
+            <div style="margin-bottom: 12px;">เหรียญของคุณ: 🪙 <span id="upgrade-coins">0</span></div>
+            <div class="upgrade-item"><div class="upgrade-title">เหลือง</div><div class="upgrade-detail">เพิ่มระยะสกิล, เพิ่มขนาดตัวช่วงพุ่ง, และลดคูลดาวน์</div><div><span class="price">ราคา: 20 + เลเวล×15</span></div><button class="small-btn" onclick="upgradeSkill('yellow')">อัปเกรดเหลือง</button></div>
+            <div class="upgrade-item"><div class="upgrade-title">ฟ้า</div><div class="upgrade-detail">ฟื้นเลือดตอนคืนชีพดีขึ้น และลดผลเสียจากสถานะเผา</div><div><span class="price">ราคา: 20 + เลเวล×15</span></div><button class="small-btn" onclick="upgradeSkill('cyan')">อัปเกรดฟ้า</button></div>
+            <div class="upgrade-item"><div class="upgrade-title">เขียว</div><div class="upgrade-detail">แปลงร่างได้นานขึ้น และคูลดาวน์สั้นลง</div><div><span class="price">ราคา: 20 + เลเวล×15</span></div><button class="small-btn" onclick="upgradeSkill('green')">อัปเกรดเขียว</button></div>
+            <div class="upgrade-item"><div class="upgrade-title">ม่วง</div><div class="upgrade-detail">วาร์ปได้ไกลขึ้น และมีสแต็กสกิลมากขึ้นตามเลเวล</div><div><span class="price">ราคา: 20 + เลเวล×15</span></div><button class="small-btn" onclick="upgradeSkill('purple')">อัปเกรดม่วง</button></div>
+            <button onclick="closeUpgradeModal()" style="margin-top: 15px; background: linear-gradient(#90a4ae, #546e7a); box-shadow: 0 4px 0 #37474f;">ปิด</button>
+        </div>
+    </div>
+
+    <div id="screen-register" class="screen">
+        <div class="panel">
+            <h1>ตั้งชื่อของคุณ</h1>
+            <input type="text" id="username" placeholder="ตั้งชื่อของคุณ..." maxlength="12">
+            <button onclick="register()">เริ่มเลย!</button>
+        </div>
+    </div>
+
+    <div id="screen-teacher-login" class="screen">
+        <div class="panel">
+            <h1>ลงชื่อเข้าใช้ครู</h1>
+            <input type="password" id="teacher-password" placeholder="กรอกรหัสครู">
+            <button onclick="teacherLogin()">เข้าสู่ระบบครู</button>
+            <button onclick="switchScreen('screen-main')" style="background: linear-gradient(#90a4ae, #546e7a); box-shadow: 0 4px 0 #37474f;">กลับ</button>
+        </div>
+    </div>
+
+    <div id="screen-teacher-info" class="screen">
+        <div class="panel">
+            <h1>ข้อมูลสำหรับครู</h1>
+            <div class="teacher-box">
+                <div class="teacher-item">ชื่อนักเรียน: <span id="teacher-name">-</span></div>
+                <div class="teacher-item">เหรียญรวมทั้งหมด: <span id="teacher-coins">0</span></div>
+                <div class="teacher-item">ตัวละครที่เลือก: <span id="teacher-char">-</span></div>
+                <div class="teacher-item">สกิลอัปเกรด: <span id="teacher-upgrades">-</span></div>
+            </div>
+            <button onclick="switchScreen('screen-main')">กลับหน้าหลัก</button>
+        </div>
+    </div>
+
+    <div id="screen-game" class="screen">
+        <canvas id="gameCanvas"></canvas>
+        <div id="game-ui">
+            <div>
+                <div class="hp-container">
+                    <div class="hp-bg"><div id="hp-bar"></div></div>
+                </div>
+                <div class="shield-ui">
+                    <span>โล่กันภัย:</span>
+                    <div class="shield-stacks" id="shield-stacks-ui"></div>
+                    <div class="shield-cd-bg"><div id="shield-cd-fill"></div></div>
+                </div>
+            </div>
+            <div class="ui-box">
+                ระยะทาง: <span id="ui-score">0</span> ม.<br>
+                🪙 <span id="ui-coins">0</span>
+            </div>
+        </div>
+        <div id="mobile-controls">
+            <div class="control-left">
+                <div class="touch-btn" id="btn-jump">JUMP<br><small>(Double)</small></div>
+                <div class="touch-btn" id="btn-skill">SKILL<br><span id="skill-txt" class="skill-cooldown-text"></span></div>
+            </div>
+            <div class="touch-btn" id="btn-crouch">SLIDE<br><small>(ค้าง=โล่)</small></div>
+        </div>
+    </div>
+
+    <div id="screen-gameover" class="screen">
+        <div class="panel">
+            <h1 style="color: #ff5252; font-size: 45px;">GAME OVER</h1>
+            <h2 style="margin: 20px 0;">วิ่งไปได้: <span id="result-score" style="color:#4caf50;">0</span> เมตร</h2>
+            <h2 style="color: #ffd700; margin-bottom: 30px;">เก็บเหรียญได้: +<span id="result-coins">0</span> 🪙</h2>
+            <button onclick="backToMain()">กลับไปหน้าหลัก</button>
+        </div>
+    </div>
+
+<script>
+    let playerName = "";
+    let globalCoins = parseInt(localStorage.getItem('cr_coins')) || 0;
+    let selectedChar = 'yellow';
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+    const teacherPassword = "0987";
+    const MAP_BG_KEY = 'cr_map_bg';
+    localStorage.setItem(MAP_BG_KEY, 'https://uploads.onecompiler.io/44qehe8pa/1783961567769/34d236632a3607870b30c118934cd854.png');
+
+    const upgrades = JSON.parse(localStorage.getItem('cr_upgrades')) || { yellow: 0, cyan: 0, green: 0, purple: 0 };
+    function saveUpgrades() { localStorage.setItem('cr_upgrades', JSON.stringify(upgrades)); }
+
+    const blueBaseSrc = 'https://uploads.onecompiler.io/44qehe8pa/1783962527731/bdad906d66c3d18e00cc238d9c471245-removebg-preview.png';
+    const blueReviveSrc = 'https://uploads.onecompiler.io/44qehe8pa/1783962683698/f48f9f4df651f6d7dba73606384ee8a8-removebg-preview.png';
+    const blueBaseImg = new Image();
+    const blueReviveImg = new Image();
+    blueBaseImg.src = blueBaseSrc;
+    blueReviveImg.src = blueReviveSrc;
+
+    const spikeSrc = 'https://uploads.onecompiler.io/44qehe8pa/1783965408251/8ce8b6759c367995b722eb442c9b9955-removebg-preview.png';
+    const groundObstacleSrc = 'https://uploads.onecompiler.io/44qehe8pa/1783965396512/f0b9b877f6bdbc765db07be80700ab31-removebg-preview.png';
+    const healSrc = 'https://uploads.onecompiler.io/44qehe8pa/1783965380144/d510e1ece3431c59e2d94212914a40d6-removebg-preview.png';
+    const coinSrc = 'https://uploads.onecompiler.io/44qehe8pa/1783965419463/4b2c1fde1cf37decf93c51156603e9e8-removebg-preview.png';
+    const shieldCdSrc = 'https://uploads.onecompiler.io/44qehe8pa/1783965386894/c0caa5b66b6a49f3e43b74153e681283-removebg-preview.png';
+    const airObstacleSrc = 'https://uploads.onecompiler.io/44qehe8pa/1783965576949/d29dc32311766b0ce0c7cd99127da088-removebg-preview.png';
+
+    const spikeImg = new Image();
+    const groundObstacleImg = new Image();
+    const healImg = new Image();
+    const coinImg = new Image();
+    const shieldCdImg = new Image();
+    const airObstacleImg = new Image();
+    spikeImg.src = spikeSrc;
+    groundObstacleImg.src = groundObstacleSrc;
+    healImg.src = healSrc;
+    coinImg.src = coinSrc;
+    shieldCdImg.src = shieldCdSrc;
+    airObstacleImg.src = airObstacleSrc;
+
+    function switchScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+    }
+
+    function register() {
+        let input = document.getElementById('username').value.trim();
+        playerName = input || "ผู้เล่น";
+        document.getElementById('display-name').innerText = playerName;
+        document.getElementById('display-coins').innerText = globalCoins;
+        switchScreen('screen-game');
+        startGame();
+    }
+
+    function selectChar(color, element) {
+        selectedChar = color;
+        document.querySelectorAll('.char-btn').forEach(btn => btn.classList.remove('selected'));
+        element.classList.add('selected');
+    }
+
+    function backToMain() {
+        document.getElementById('display-coins').innerText = globalCoins;
+        switchScreen('screen-main');
+    }
+
+    function teacherLogin() {
+        const input = document.getElementById('teacher-password').value.trim();
+        if (input === teacherPassword) {
+            document.getElementById('teacher-name').innerText = playerName || "-";
+            document.getElementById('teacher-coins').innerText = globalCoins;
+            document.getElementById('teacher-char').innerText = selectedChar;
+            document.getElementById('teacher-upgrades').innerText = `เหลือง ${upgrades.yellow} | ฟ้า ${upgrades.cyan} | เขียว ${upgrades.green} | ม่วง ${upgrades.purple}`;
+            switchScreen('screen-teacher-info');
+        } else alert('รหัสครูไม่ถูกต้อง');
+    }
+
+    function openUpgradeModal() {
+        document.getElementById('upgrade-coins').innerText = globalCoins;
+        document.getElementById('upgrade-modal-backdrop').classList.add('active');
+    }
+
+    function closeUpgradeModal(e) {
+        if (e && e.target !== e.currentTarget) return;
+        document.getElementById('upgrade-modal-backdrop').classList.remove('active');
+    }
+
+    function upgradeSkill(type) {
+        const level = upgrades[type];
+        const cost = 20 + level * 15;
+        if (globalCoins < cost) {
+            alert('เหรียญไม่พอ');
+            return;
+        }
+        globalCoins -= cost;
+        upgrades[type]++;
+        saveUpgrades();
+        document.getElementById('display-coins').innerText = globalCoins;
+        document.getElementById('upgrade-coins').innerText = globalCoins;
+        alert(`อัปเกรด ${type} สำเร็จ`);
+    }
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    let gameLoopId;
+    let gameActive = false;
+    const bgImg = new Image();
+    bgImg.src = 'https://uploads.onecompiler.io/44qehe8pa/1783961567769/34d236632a3607870b30c118934cd854.png';
+
+    let gameState = { score: 0, coins: 0, speed: 6.5, frame: 0, obstacles: [], spikes: [], items: [], lavaPools: [], lastSpawnX: 0, bgX: 0 };
+    const keys = { jump: false, crouch: false, skill: false };
+    let jumpPressed = false;
+
+    class Player {
+        constructor(color) {
+            this.color = color;
+            this.baseW = 50; this.baseH = 85;
+            this.w = this.baseW; this.h = this.baseH;
+            this.x = 100; this.y = 0;
+            this.dy = 0; this.gravity = 0.65; this.jumpForce = -12.5;
+            this.jumps = 0; this.maxJumps = 2; this.grounded = false;
+            this.hp = 100;
+            this.maxShields = 3; this.shields = 3;
+            this.isShieldActive = false; this.shieldDuration = 0;
+            this.shieldCooldowns = []; this.crouchHoldTime = 0;
+            this.skillActive = false; this.skillDuration = 0; this.skillCooldown = 0;
+            this.hasRevived = false;
+            this.purpleStacks = 2 + upgrades.purple; this.purpleCooldowns = [];
+            this.burnTime = 0;
+            this.revivePhase = 0;
+        }
+        jump() {
+            if (this.jumps < this.maxJumps && !this.skillActive) {
+                this.dy = this.jumpForce;
+                this.jumps++;
+                this.grounded = false;
+            } else if (this.color === 'yellow' && this.skillActive && this.jumps < this.maxJumps) {
+                this.dy = this.jumpForce;
+                this.jumps++;
+                this.grounded = false;
+            }
+        }
+        update(baseSpeed) {
+            let groundY = canvas.height - 60;
+            let currentSpeed = baseSpeed;
+
+            this.y += this.dy;
+            if (this.y + this.h < groundY) {
+                this.dy += this.gravity;
+                this.grounded = false;
+            } else {
+                this.dy = 0;
+                this.grounded = true;
+                this.jumps = 0;
+                this.y = groundY - this.h;
+            }
+
+            if (this.burnTime > 0) {
+                this.burnTime -= 1000 / 60;
+                this.hp -= 0.08;
+            }
+
+            if (this.revivePhase > 0) {
+                this.revivePhase -= 1000 / 60;
+                if (this.revivePhase <= 0) this.skillActive = false;
+            }
+
+            if (keys.crouch && this.grounded && (!this.skillActive || this.color === 'cyan')) {
+                this.h = this.baseH / 2;
+                this.y = groundY - this.h;
+                this.crouchHoldTime += 1000 / 60;
+                if (this.crouchHoldTime >= 1000 && this.shields > 0 && !this.isShieldActive) {
+                    this.shields--;
+                    this.isShieldActive = true;
+                    this.shieldDuration = 5000;
+                    this.shieldCooldowns.push(15000);
+                    this.crouchHoldTime = 0;
+                }
+            } else {
+                if (!this.skillActive || (this.color !== 'yellow' && this.color !== 'green')) this.h = this.baseH;
+                this.crouchHoldTime = 0;
+            }
+
+            if (this.isShieldActive) {
+                this.shieldDuration -= 1000 / 60;
+                if (this.shieldDuration <= 0) this.isShieldActive = false;
+            }
+            if (this.shieldCooldowns.length > 0) {
+                this.shieldCooldowns[0] -= 1000 / 60;
+                if (this.shieldCooldowns[0] <= 0) {
+                    this.shieldCooldowns.shift();
+                    this.shields = Math.min(this.maxShields, this.shields + 1);
+                }
+            }
+
+            this.handleSkills();
+
+            let hpDrain = 0.04;
+            if (this.color === 'green' && this.skillActive) hpDrain = 0.02;
+            if (this.color === 'cyan' && this.skillActive) { hpDrain = 0; currentSpeed *= 1.15; }
+            if (this.burnTime > 0 && upgrades.cyan >= 1) hpDrain *= 1.5;
+
+            this.hp -= hpDrain;
+            if (this.hp <= 0) this.checkDeath();
+
+            this.draw();
+            return currentSpeed;
+        }
+        handleSkills() {
+            if (this.skillActive && this.color !== 'cyan') {
+                this.skillDuration -= 1000 / 60;
+                if (this.skillDuration <= 0) {
+                    this.skillActive = false;
+                    this.w = this.baseW;
+                    this.h = this.baseH;
+                }
+            }
+            if (this.skillCooldown > 0) this.skillCooldown -= 1000 / 60;
+            if (this.purpleCooldowns.length > 0) {
+                this.purpleCooldowns[0] -= 1000 / 60;
+                if (this.purpleCooldowns[0] <= 0) {
+                    this.purpleCooldowns.shift();
+                    this.purpleStacks = Math.min(2 + upgrades.purple, this.purpleStacks + 1);
+                }
+            }
+            if (keys.skill) {
+                keys.skill = false;
+                if (this.color === 'yellow' && this.skillCooldown <= 0 && !this.skillActive) {
+                    this.skillActive = true;
+                    this.skillDuration = 3000 + upgrades.yellow * 700;
+                    this.skillCooldown = Math.max(2500, 8000 - upgrades.yellow * 800);
+                    this.w = this.baseW * (1.6 + upgrades.yellow * 0.1);
+                    this.h = this.baseH * (1.6 + upgrades.yellow * 0.1);
+                }
+                else if (this.color === 'green' && this.skillCooldown <= 0 && !this.skillActive) {
+                    this.skillActive = true;
+                    this.skillDuration = 7000 + upgrades.green * 900;
+                    this.skillCooldown = Math.max(4000, 10000 - upgrades.green * 700);
+                    this.w = 95;
+                    this.h = 95;
+                }
+                else if (this.color === 'purple' && this.purpleStacks > 0) {
+                    this.purpleStacks--;
+                    this.purpleCooldowns.push(Math.max(1500, 3000 - upgrades.purple * 500));
+                    this.skillActive = true;
+                    this.skillDuration = 400;
+                    let dashDist = 350 + upgrades.purple * 60;
+                    gameState.obstacles.forEach(o => o.x -= dashDist);
+                    gameState.spikes.forEach(s => s.x -= dashDist);
+                    gameState.items.forEach(i => i.x -= dashDist);
+                    gameState.lavaPools.forEach(l => l.x -= dashDist);
+                    gameState.score += dashDist * 0.02;
+                    gameState.lastSpawnX -= dashDist;
+                }
+            }
+        }
+        checkDeath() {
+            if (this.color === 'cyan' && !this.hasRevived) {
+                this.hasRevived = true;
+                this.revivePhase = 7000;
+                this.skillActive = true;
+                this.hp = 100;
+            } else {
+                endGame();
+            }
+        }
+        isInvulnerable() { return this.isShieldActive || this.skillActive || this.revivePhase > 0; }
+        draw() {
+            if (this.color === 'cyan') {
+                const img = this.revivePhase > 0 ? blueReviveImg : blueBaseImg;
+                ctx.drawImage(img, this.x - 10, this.y - 10, this.w + 20, this.h + 20);
+            } else if (this.color === 'yellow') {
+                const img = this.skillActive ? yellowImmortalImg : yellowBaseImg;
+                ctx.drawImage(img, this.x - 10, this.y - 10, this.w + 20, this.h + 20);
+            } else if (this.color === 'purple') {
+                const img = this.skillActive ? purpleDashImg : purpleBaseImg;
+                ctx.drawImage(img, this.x - 10, this.y - 10, this.w + 20, this.h + 20);
+            } else if (this.color === 'green') {
+                const img = this.bigForm ? greenBigImg : greenBaseImg;
+                ctx.drawImage(img, this.x - 10, this.y - 10, this.w + 20, this.h + 20);
+            } else {
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, this.w, this.h);
+            }
+
+            if (this.burnTime > 0) {
+                ctx.strokeStyle = '#ff5722';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(this.x - 4, this.y - 4, this.w + 8, this.h + 8);
+            }
+            if (this.isInvulnerable()) {
+                ctx.strokeStyle = this.isShieldActive ? '#00ffff' : '#ff9800';
+                if (this.color === 'cyan' && this.revivePhase > 0) ctx.strokeStyle = '#ffffff';
+                if (this.color === 'purple' && this.skillActive) ctx.strokeStyle = '#e040fb';
+                if (this.color === 'green' && this.bigForm) ctx.strokeStyle = '#7CFC00';
+                ctx.lineWidth = 5;
+                ctx.strokeRect(this.x - 6, this.y - 6, this.w + 12, this.h + 12);
+            }
+        }
+    }
+
+    class Obstacle {
+        constructor(startX) {
+            this.w = 40 + Math.random() * 30;
+            this.h = 45 + Math.random() * 45;
+            this.x = startX;
+            this.y = canvas.height - 60 - this.h;
+        }
+        draw() { ctx.drawImage(groundObstacleImg, this.x, this.y, this.w, this.h); }
+    }
+
+    class Spike {
+        constructor(startX) {
+            this.w = 35;
+            this.h = 65;
+            this.x = startX;
+            this.y = -70;
+            this.vy = 5 + Math.random() * 3;
+        }
+        draw() { ctx.drawImage(spikeImg, this.x, this.y, this.w, this.h); }
+    }
+
+    class AirObstacle {
+        constructor(startX) {
+            this.w = 40 + Math.random() * 20;
+            this.h = 40 + Math.random() * 20;
+            this.x = startX;
+            this.y = canvas.height - 220;
+        }
+        draw() { ctx.drawImage(airObstacleImg, this.x, this.y, this.w, this.h); }
+    }
+
+    class LavaPool {
+        constructor(startX) {
+            this.w = 100 + Math.random() * 70;
+            this.h = 18;
+            this.x = startX;
+            this.y = canvas.height - 60;
+        }
+        draw() {
+            ctx.fillStyle = '#ff3d00';
+            ctx.fillRect(this.x, this.y, this.w, this.h);
+            ctx.fillStyle = '#ff9100';
+            ctx.fillRect(this.x + 10, this.y + 3, this.w - 20, 5);
+        }
+    }
+
+    class Item {
+        constructor(type, startX) {
+            this.type = type;
+            this.r = 18;
+            this.x = startX;
+            this.y = canvas.height - 120 - Math.random() * 120;
+        }
+        draw() {
+            if (this.type === 0) ctx.drawImage(coinImg, this.x - this.r, this.y - this.r, this.r * 2, this.r * 2);
+            else if (this.type === 1) ctx.drawImage(healImg, this.x - this.r, this.y - this.r, this.r * 2, this.r * 2);
+            else if (this.type === 2) ctx.drawImage(shieldCdImg, this.x - this.r, this.y - this.r, this.r * 2, this.r * 2);
+        }
+    }
+
+    function checkCollision(r1, r2) {
+        let r2x = r2.r ? r2.x - r2.r : r2.x;
+        let r2y = r2.r ? r2.y - r2.r : r2.y;
+        let r2w = r2.r ? r2.r * 2 : r2.w;
+        let r2h = r2.r ? r2.r * 2 : r2.h;
+        return (r1.x < r2x + r2w && r1.x + r1.w > r2x && r1.y < r2y + r2h && r1.y + r1.h > r2y);
+    }
+
+    let player;
+
+    function updateUI() {
+        document.getElementById('hp-bar').style.width = Math.max(0, player.hp) + '%';
+        document.getElementById('ui-score').innerText = Math.floor(gameState.score);
+        document.getElementById('ui-coins').innerText = gameState.coins;
+
+        const stackContainer = document.getElementById('shield-stacks-ui');
+        stackContainer.innerHTML = '';
+        for (let i = 0; i < player.maxShields; i++) {
+            const dot = document.createElement('div');
+            dot.className = 'shield-dot ' + (i < player.shields ? 'active' : '');
+            stackContainer.appendChild(dot);
+        }
+
+        const cdFill = document.getElementById('shield-cd-fill');
+        if (player.shieldCooldowns.length > 0) {
+            let pct = ((15000 - player.shieldCooldowns[0]) / 15000) * 100;
+            cdFill.style.width = pct + '%';
+        } else {
+            cdFill.style.width = '0%';
+        }
+
+        const skillBtn = document.getElementById('btn-skill');
+        const skillTxt = document.getElementById('skill-txt');
+        if (player.color === 'yellow' || player.color === 'green' || player.color === 'purple') {
+            skillBtn.style.display = 'flex';
+            if (player.color === 'purple') {
+                skillTxt.innerText = player.purpleStacks > 0 ? `(x${player.purpleStacks})` : Math.ceil(player.purpleCooldowns[0] / 1000) + 's';
+            } else {
+                skillTxt.innerText = player.skillCooldown > 0 ? Math.ceil(player.skillCooldown / 1000) + 's' : 'READY';
+            }
+        } else {
+            skillBtn.style.display = 'none';
+        }
+    }
+
+    function drawBackground() {
+        if (bgImg.complete) {
+            const bgW = canvas.width;
+            const bgH = canvas.height;
+            const x1 = -(gameState.bgX % bgW);
+            ctx.drawImage(bgImg, x1, 0, bgW, bgH);
+            ctx.drawImage(bgImg, x1 + bgW, 0, bgW, bgH);
+            gameState.bgX += gameState.speed * 0.5;
+        } else {
+            ctx.fillStyle = '#2c1e16';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+    }
+
+    function drawLavaBase() {
+        ctx.fillStyle = '#2b1209';
+        ctx.fillRect(0, canvas.height - 60, canvas.width, 60);
+        ctx.fillStyle = '#ff3d00';
+        for (let i = 0; i < canvas.width; i += 120) ctx.fillRect(i, canvas.height - 8, 70, 8);
+    }
+
+    function renderGame() {
+        if (!gameActive) return;
+        drawBackground();
+        drawLavaBase();
+
+        let baseSpeed = gameState.speed;
+        if (player.color === 'yellow' && player.skillActive) baseSpeed *= 1.6;
+        let runSpeed = player.update(baseSpeed);
+
+        gameState.frame++;
+        let minSafeDistance = 180;
+
+        if (canvas.width - gameState.lastSpawnX > minSafeDistance) {
+            let spawnX = canvas.width + Math.random() * 50;
+            let rand = Math.random();
+            if (rand < 0.30) gameState.items.push(new Item(Math.floor(Math.random() * 3), spawnX));
+            else if (rand < 0.55) gameState.obstacles.push(new Obstacle(spawnX));
+            else if (rand < 0.72) gameState.obstacles.push(new AirObstacle(spawnX));
+            else if (rand < 0.88) gameState.spikes.push(new Spike(spawnX));
+            else gameState.lavaPools.push(new LavaPool(spawnX));
+            gameState.lastSpawnX = spawnX;
+        }
+
+        gameState.lastSpawnX -= runSpeed;
+
+        for (let i = gameState.obstacles.length - 1; i >= 0; i--) {
+            let obs = gameState.obstacles[i];
+            obs.x -= runSpeed;
+            obs.draw();
+            if (checkCollision(player, obs)) {
+                if (player.isInvulnerable()) gameState.obstacles.splice(i, 1);
+                else {
+                    player.hp -= 20;
+                    gameState.obstacles.splice(i, 1);
+                    if (player.hp <= 0) player.checkDeath();
+                }
+            } else if (obs.x < -100) gameState.obstacles.splice(i, 1);
+        }
+
+        for (let i = gameState.spikes.length - 1; i >= 0; i--) {
+            let s = gameState.spikes[i];
+            s.x -= runSpeed;
+            s.y += s.vy;
+            s.draw();
+            if (checkCollision(player, s)) {
+                if (!player.isInvulnerable()) {
+                    player.hp -= 25;
+                    if (player.hp <= 0) player.checkDeath();
+                }
+                gameState.spikes.splice(i, 1);
+            } else if (s.y > canvas.height) gameState.spikes.splice(i, 1);
+        }
+
+        for (let i = gameState.lavaPools.length - 1; i >= 0; i--) {
+            let l = gameState.lavaPools[i];
+            l.x -= runSpeed;
+            l.draw();
+            if (!player.isInvulnerable() && checkCollision(player, l)) player.burnTime = 2000;
+            if (checkCollision(player, l) && player.y + player.h >= canvas.height - 60) {
+                player.hp -= 18;
+                player.burnTime = 2000;
+                gameState.lavaPools.splice(i, 1);
+                if (player.hp <= 0) player.checkDeath();
+            } else if (l.x < -200) gameState.lavaPools.splice(i, 1);
+        }
+
+        for (let i = gameState.items.length - 1; i >= 0; i--) {
+            let it = gameState.items[i];
+            it.x -= runSpeed;
+            it.draw();
+            if (checkCollision(player, it)) {
+                if (it.type === 0) gameState.coins++;
+                else if (it.type === 1) player.hp = Math.min(100, player.hp + 35);
+                else if (it.type === 2 && player.shieldCooldowns.length > 0) {
+                    player.shieldCooldowns.shift();
+                    player.shields = Math.min(player.maxShields, player.shields + 1);
+                }
+                gameState.items.splice(i, 1);
+            } else if (it.x < -50) gameState.items.splice(i, 1);
+        }
+
+        if (keys.jump && !jumpPressed) { player.jump(); jumpPressed = true; }
+
+        gameState.score += runSpeed * 0.02;
+        gameState.speed += 0.0015;
+        updateUI();
+        gameLoopId = requestAnimationFrame(renderGame);
+    }
+
+    function startGame() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        gameState = { score: 0, coins: 0, speed: 6.5, frame: 0, obstacles: [], spikes: [], items: [], lavaPools: [], lastSpawnX: canvas.width, bgX: 0 };
+        player = new Player(selectedChar);
+        gameActive = true;
+        if (isMobile) document.getElementById('mobile-controls').style.display = 'flex';
+        switchScreen('screen-game');
+        if (isMobile && document.documentElement.requestFullscreen) {
+            document.documentElement.requestFullscreen().catch(e => {});
+            if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(e => {});
+        }
+        renderGame();
+    }
+
+    function endGame() {
+        gameActive = false;
+        cancelAnimationFrame(gameLoopId);
+        globalCoins += gameState.coins;
+        localStorage.setItem('cr_coins', globalCoins);
+        document.getElementById('result-score').innerText = Math.floor(gameState.score);
+        document.getElementById('result-coins').innerText = gameState.coins;
+        switchScreen('screen-gameover');
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.code === 'ArrowUp') keys.jump = true;
+        if (e.code === 'ArrowDown') keys.crouch = true;
+        if (e.code === 'KeyX' || e.code === 'ShiftLeft') keys.skill = true;
+    });
+    window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space' || e.code === 'ArrowUp') { keys.jump = false; jumpPressed = false; }
+        if (e.code === 'ArrowDown') keys.crouch = false;
+        if (e.code === 'KeyX' || e.code === 'ShiftLeft') keys.skill = false;
+    });
+
+    const btnJump = document.getElementById('btn-jump');
+    const btnCrouch = document.getElementById('btn-crouch');
+    const btnSkill = document.getElementById('btn-skill');
+
+    btnJump.addEventListener('touchstart', e => { e.preventDefault(); keys.jump = true; });
+    btnJump.addEventListener('touchend', e => { e.preventDefault(); keys.jump = false; jumpPressed = false; });
+    btnCrouch.addEventListener('touchstart', e => { e.preventDefault(); keys.crouch = true; });
+    btnCrouch.addEventListener('touchend', e => { e.preventDefault(); keys.crouch = false; });
+    btnSkill.addEventListener('touchstart', e => { e.preventDefault(); keys.skill = true; });
+    btnSkill.addEventListener('touchend', e => { e.preventDefault(); keys.skill = false; });
+
+    window.addEventListener('resize', () => {
+        if (gameActive) {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+    });
+</script>
+</body>
+</html>
